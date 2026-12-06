@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Build Behnam Android APK
 
 on:
   workflow_dispatch:
@@ -16,31 +16,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract project ZIP
+      - name: Extract project
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP not found"
-            exit 1
-          fi
-          mkdir app
-          unzip -q "$ZIP_FILE" -d app
-          PUBSPEC=$(find app -name pubspec.yaml | head -n 1)
-          if [ -z "$PUBSPEC" ]; then
-            echo "Flutter project not found in ZIP"
-            exit 1
-          fi
+          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          test -n "$ZIP_FILE" || exit 1
+          mkdir extracted
+          unzip -q "$ZIP_FILE" -d extracted
+          PUBSPEC=$(find extracted -name pubspec.yaml | head -n 1)
+          test -n "$PUBSPEC" || exit 1
           echo "PROJECT_DIR=$(dirname "$PUBSPEC")" >> "$GITHUB_ENV"
 
-      - name: Set up Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
+      - name: Regenerate Android project
+        run: |
+          cd "$PROJECT_DIR"
+          rm -rf android
+          flutter create --platforms=android .
+          flutter pub get
+
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          flutter pub get
           flutter build apk --release
 
       - name: Upload APK
